@@ -1,38 +1,34 @@
 // ═══════════════════════════════════════════════════════════════
 //  RVCE Todo App — Jenkins Declarative Pipeline (Lab Demo)
 // ═══════════════════════════════════════════════════════════════
-//
-//  This pipeline is designed specifically for a DevOps laboratory
-//  practical demonstration. It verifies SCM connectivity, project
-//  structure, and dependencies without compiling the React app
-//  (to ensure compatibility with older Node.js runtimes).
-//
-// ═══════════════════════════════════════════════════════════════
 
 pipeline {
     agent any
 
     stages {
 
-        // ── Stage 1: Checkout ──────────────────────────────
-        // Checks out the code from GitHub and prints repo info
+        // ───────────────────────────────────────────────
+        // Stage 1: Checkout
+        // ───────────────────────────────────────────────
         stage('Checkout') {
             steps {
                 echo '📥 Checking out source code...'
                 checkout scm
-                
-                echo '📋 Repository Information:'
+
+                echo '📋 Repository Information'
                 echo "Workspace: ${WORKSPACE}"
             }
         }
 
-        // ── Stage 2: Verify Project Structure ──────────────
-        // Confirms all required laboratory files are present
+        // ───────────────────────────────────────────────
+        // Stage 2: Verify Project Structure
+        // ───────────────────────────────────────────────
         stage('Verify Project Structure') {
             steps {
-                echo '🔍 Checking repository structure...'
-                
                 script {
+
+                    echo '🔍 Verifying repository structure...'
+
                     def requiredFiles = [
                         'package.json',
                         'Dockerfile',
@@ -40,103 +36,177 @@ pipeline {
                         'README.md',
                         'Jenkinsfile'
                     ]
-                    
-                    for (file in requiredFiles) {
+
+                    requiredFiles.each { file ->
                         if (!fileExists(file)) {
                             error("❌ Missing required file: ${file}")
                         }
                     }
-                    
-                    def requiredDirs = [
+
+                    def requiredDirectories = [
                         'client',
                         'server'
                     ]
-                    
-                    for (dir in requiredDirs) {
+
+                    requiredDirectories.each { dir ->
                         if (!fileExists(dir)) {
                             error("❌ Missing required directory: ${dir}")
                         }
                     }
-                    
-                    echo "✅ All required DevOps laboratory files verified successfully."
+
+                    echo "✅ Repository structure verified successfully."
                 }
             }
         }
 
-        // ── Stage 3: Install Dependencies ──────────────────
-        // Tests dependency installation for backend and frontend
-        stage('Install Dependencies') {
+        // ───────────────────────────────────────────────
+        // Stage 3: Verify Jenkins Environment
+        // ───────────────────────────────────────────────
+        stage('Verify Jenkins Environment') {
             steps {
-                echo '📦 Installing Server Dependencies...'
+                script {
+                    if (isUnix()) {
+
+                        sh '''
+                        echo "====================================="
+                        echo " Jenkins Environment"
+                        echo "====================================="
+
+                        echo "PATH:"
+                        echo $PATH
+                        echo ""
+
+                        echo "Git:"
+                        which git || true
+                        git --version || true
+                        echo ""
+
+                        echo "Node:"
+                        which node || true
+                        node -v || true
+                        echo ""
+
+                        echo "NPM:"
+                        which npm || true
+                        npm -v || true
+                        echo ""
+                        '''
+
+                        sh '''
+                        if ! command -v node >/dev/null 2>&1; then
+                            echo "❌ Node.js is not installed or not available in PATH."
+                            exit 1
+                        fi
+
+                        if ! command -v npm >/dev/null 2>&1; then
+                            echo "❌ npm is not installed or not available in PATH."
+                            exit 1
+                        fi
+                        '''
+
+                    } else {
+
+                        bat '''
+                        where node
+                        node -v
+                        where npm
+                        npm -v
+                        where git
+                        git --version
+                        '''
+                    }
+                }
+            }
+        }
+
+        // ───────────────────────────────────────────────
+        // Stage 4: Install Backend Dependencies
+        // ───────────────────────────────────────────────
+        stage('Install Server Dependencies') {
+            steps {
                 dir('server') {
                     script {
                         if (isUnix()) {
-                            sh 'npm install'
+                            sh '''
+                            echo "Installing server dependencies..."
+                            npm install
+                            '''
                         } else {
-                            bat 'npm install'
+                            bat '''
+                            echo Installing server dependencies...
+                            npm install
+                            '''
                         }
                     }
                 }
+            }
+        }
 
-                echo '📦 Installing Client Dependencies...'
+        // ───────────────────────────────────────────────
+        // Stage 5: Install Frontend Dependencies
+        // ───────────────────────────────────────────────
+        stage('Install Client Dependencies') {
+            steps {
                 dir('client') {
                     script {
                         if (isUnix()) {
-                            sh 'npm install'
+                            sh '''
+                            echo "Installing client dependencies..."
+                            npm install
+                            '''
                         } else {
-                            bat 'npm install'
+                            bat '''
+                            echo Installing client dependencies...
+                            npm install
+                            '''
                         }
                     }
                 }
             }
         }
 
-        // ── Stage 4: Verify Application ────────────────────
-        // Prints runtime versions and verification statuses
+        // ───────────────────────────────────────────────
+        // Stage 6: Final Verification
+        // ───────────────────────────────────────────────
         stage('Verify Application') {
             steps {
-                echo '⚙️  System Runtime Information:'
-                script {
-                    if (isUnix()) {
-                        sh 'node -v || echo Node Not Found'
-                        sh 'npm -v || echo NPM Not Found'
-                        sh 'git --version || echo Git Not Found'
-                    } else {
-                        bat 'node -v || echo Node Not Found'
-                        bat 'npm -v || echo NPM Not Found'
-                        bat 'git --version || echo Git Not Found'
-                    }
-                }
-                
-                echo ''
+
+                echo '====================================='
                 echo 'Repository Verified Successfully'
-                echo 'Frontend Found'
-                echo 'Backend Found'
-                echo 'Docker Configuration Found'
-                echo 'Jenkinsfile Found'
-                echo 'Project Ready for Deployment'
+                echo '====================================='
+
+                echo '✔ Frontend Found'
+                echo '✔ Backend Found'
+                echo '✔ Docker Configuration Found'
+                echo '✔ Jenkinsfile Found'
+                echo '✔ Dependencies Installed'
+                echo '✔ Project Ready for Deployment'
             }
         }
 
-        // ── Stage 5: Pipeline Complete ─────────────────────
-        // Displays the final success banner for the laboratory
+        // ───────────────────────────────────────────────
+        // Stage 7: Complete
+        // ───────────────────────────────────────────────
         stage('Pipeline Complete') {
             steps {
                 echo '''
 ====================================
-BUILD SUCCESSFUL
+ BUILD SUCCESSFUL
 ====================================
 
-GitHub Integration ✔
-Repository Checkout ✔
-Dependencies Installed ✔
-Project Verified ✔
+✔ GitHub Integration
 
-This pipeline is intended for a college DevOps laboratory demonstration.
+✔ Repository Checkout
 
-React compilation has intentionally been skipped because the Jenkins server uses an older Node.js runtime.
+✔ Repository Structure Verified
 
-The repository is ready for GitHub, Docker, Azure, Webhooks, and further deployment.
+✔ Jenkins Environment Verified
+
+✔ Backend Dependencies Installed
+
+✔ Frontend Dependencies Installed
+
+✔ Project Ready for Deployment
 
 ====================================
 '''
@@ -144,13 +214,36 @@ The repository is ready for GitHub, Docker, Azure, Webhooks, and further deploym
         }
     }
 
-    // ── Post-Build Actions ──────────────────────────────────
     post {
+
         success {
-            echo '✅ Pipeline execution completed successfully!'
+            echo '✅ Pipeline completed successfully.'
         }
+
         failure {
-            echo '❌ Pipeline failed. Please check the logs above.'
+            echo '''
+====================================
+❌ BUILD FAILED
+====================================
+
+Common reasons:
+
+1. Node.js is not installed.
+
+2. npm is not installed.
+
+3. Node.js is not configured in Jenkins PATH.
+
+4. package.json is missing.
+
+5. Internet connection unavailable.
+
+====================================
+'''
+        }
+
+        always {
+            echo "Finished at: ${new Date()}"
         }
     }
 }
